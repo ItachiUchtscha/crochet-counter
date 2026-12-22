@@ -10,11 +10,14 @@ import android.text.format.DateUtils
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults.containerColor
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
@@ -25,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -48,6 +52,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
+import java.util.Timer
 import kotlin.collections.emptySet
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -78,7 +83,12 @@ fun MainScreen() {
             if (quer) {
                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Zaehler(prefs, project!!) }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Timer(prefs, project!!) }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Timer(
+                            prefs,
+                            project!!
+                        )
+                    }
                 }
             } else {
                 Column(
@@ -101,12 +111,12 @@ fun MainScreen() {
     }
 }
 
-
 @Composable
 fun Projects(prefs: SharedPreferences, onOpen: (String) -> Unit) {
     var projekte by remember { mutableStateOf(prefs.getStringSet("projekte", emptySet()).orEmpty()) }
     var name by remember { mutableStateOf("") }
     var creating by remember { mutableStateOf(false) }
+    var toDelete by remember { mutableStateOf<String?>(null) }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -133,9 +143,37 @@ fun Projects(prefs: SharedPreferences, onOpen: (String) -> Unit) {
             ) { Text("New Project")}
 
             projekte.forEach {
-                p -> Button(onClick = {onOpen(p)}) { Text(p) }
+                p -> Projectbutton(
+                    p,
+                    onOpen,
+                {toDelete = p}
+                )
             }
         }
+    }
+
+    toDelete?.let { p ->
+        AlertDialog(
+            onDismissRequest = { toDelete = null },
+            title = { Text("Delete project?") },
+            text = { Text("Do you really want to delete \"$p\"?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    projekte = projekte - p
+                    prefs.edit()
+                        .putStringSet("projekte", projekte)
+                        .remove("${p}_maschen")
+                        .remove("${p}_reihen")
+                        .remove("${p}_seconds")
+                        .remove("${p}_started")
+                        .apply()
+                    toDelete = null
+                }) { Text("Yes", color = Color.Red) }
+            },
+            dismissButton = {
+                TextButton(onClick = { toDelete = null }) { Text("No") }
+            }
+        )
     }
 }
 @Composable
@@ -200,6 +238,30 @@ fun ZaehlerButtons(onPlus: () -> Unit, onMinus: () -> Unit, onReset: () -> Unit)
             colors = ButtonDefaults.buttonColors(containerColor = Color.Red),
             modifier = Modifier.fillMaxHeight().width(110.dp)) {
             Text("Reset", fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
+fun Projectbutton(project: String, onOpen: (String) -> Unit, onTrash: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xFFBBDEFB)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Button(
+            onClick = {onOpen(project)},
+            shape = RectangleShape,
+            modifier = Modifier.fillMaxHeight(),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFF90CAF9),
+                contentColor = Color.Black)
+        ) { Text(project)}
+        IconButton(onClick= {onTrash(project)}) {
+            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Red)
         }
     }
 }
